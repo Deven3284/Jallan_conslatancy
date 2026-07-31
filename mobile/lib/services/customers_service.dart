@@ -179,4 +179,14 @@ class CustomersService {
       throw Exception('Failed to reset password');
     }
   }
+
+  Future<void> deleteCustomer({required String token, required String id}) async {
+    final response = await http.delete(
+      Uri.parse('${ApiConfig.baseUrl}/admin/customers/$id'),
+      headers: {'Authorization': 'Bearer $token'},
+    );
+    if (response.statusCode != 200) {
+      throw Exception('Failed to delete customer');
+    }
+  }
 }

@@ -240,6 +240,45 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     }
   }
 
+  Future<void> _handleDeleteCustomer() async {
+    if (_customer == null) return;
+    
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Delete Customer?'),
+        content: Text(
+            'Do you want to delete "${_customer!.fullName}"? This will permanently erase their data and cannot be undone.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.error),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final token = context.read<AuthService>().accessToken!;
+    try {
+      await _customersService.deleteCustomer(
+          token: token, id: widget.customerId);
+      if (mounted) {
+        // Pop the screen back to dashboard/overview
+        Navigator.pop(context, true); 
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Failed to delete: $e')));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
@@ -279,6 +318,26 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
               backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,
               actions: [
+                IconButton(
+                  padding: const EdgeInsets.only(right: 8),
+                  icon: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.2),
+                          blurRadius: 6,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: const Icon(Icons.delete_rounded,
+                        color: AppColors.error, size: 20),
+                  ),
+                  onPressed: _handleDeleteCustomer,
+                ),
                 IconButton(
                   padding: const EdgeInsets.only(right: 16),
                   icon: Container(

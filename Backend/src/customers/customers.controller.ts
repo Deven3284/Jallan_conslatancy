@@ -92,4 +92,9 @@ export class CustomersController {
   ) {
     return this.customersService.resetPassword(id, newPassword);
   }
+
+  @Delete(':id')
+  async deleteCustomer(@Param('id') id: string) {
+    return this.customersService.deleteCustomer(id);
+  }
 }

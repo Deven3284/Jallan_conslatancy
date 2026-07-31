@@ -38,8 +38,7 @@ async function main() {
     },
   });
   console.log(`Admin created — username: admin / password: ${adminPassword}`);
-
-  const underReview = await prisma.applicationStatus.findUnique({ where: { name: 'Under Review' } });
+  const underReview = await prisma.applicationStatus.findUnique({ where: { name: 'Application Received' } });
 
   const customer1Password = 'Ravi@123';
   const customer1User = await prisma.user.create({

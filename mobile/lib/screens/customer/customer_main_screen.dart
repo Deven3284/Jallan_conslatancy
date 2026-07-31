@@ -61,13 +61,18 @@ class _CustomerMainScreenState extends State<CustomerMainScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text('Cancel', style: GoogleFonts.poppins()),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            ),
+            child: Text('Cancel', style: GoogleFonts.poppins(color: Colors.black87, fontWeight: FontWeight.w600)),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.red,
               foregroundColor: Colors.white,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
             child: Text('Logout', style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
@@ -176,25 +181,30 @@ class _CustomerMainScreenState extends State<CustomerMainScreen> {
 
   Widget _buildBottomNav(bool hasPendingDocs, bool hasAdminRemarks) {
     final items = [
-      const _NavItem(icon: Icons.home_rounded, label: 'Dashboard', index: 0, hasBadge: false),
-      _NavItem(icon: Icons.chat_bubble_rounded, label: 'Remarks', index: 1, hasBadge: hasAdminRemarks),
-      _NavItem(icon: Icons.description_rounded, label: 'Documents', index: 2, hasBadge: hasPendingDocs),
+      const _NavItem(icon: Icons.dashboard_rounded, label: 'Home', index: 0, hasBadge: false),
+      _NavItem(icon: Icons.mark_chat_unread_rounded, label: 'Remarks', index: 1, hasBadge: hasAdminRemarks),
+      _NavItem(icon: Icons.snippet_folder_rounded, label: 'Docs', index: 2, hasBadge: hasPendingDocs),
       const _NavItem(icon: Icons.person_rounded, label: 'Profile', index: 3, hasBadge: false),
     ];
 
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 20, offset: const Offset(0, -4)),
-        ],
-      ),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          child: Row(
-            children: items.map((item) => _buildNavItem(item)).toList(),
-          ),
+    return Padding(
+      padding: const EdgeInsets.only(left: 20, right: 20, bottom: 24, top: 10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        decoration: BoxDecoration(
+          color: Colors.black,
+          borderRadius: BorderRadius.circular(40),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.3),
+              blurRadius: 24,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: items.map((item) => _buildNavItem(item)).toList(),
         ),
       ),
     );
@@ -202,55 +212,55 @@ class _CustomerMainScreenState extends State<CustomerMainScreen> {
 
   Widget _buildNavItem(_NavItem item) {
     final isSelected = _currentIndex == item.index;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => _onTabTapped(item.index),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-          decoration: BoxDecoration(
-            color: isSelected ? Colors.black : Colors.transparent,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Icon(
-                    item.icon,
-                    size: 22,
-                    color: isSelected ? Colors.white : Colors.grey.shade400,
-                  ),
-                  if (item.hasBadge)
-                    Positioned(
-                      right: -4,
-                      top: -4,
-                      child: Container(
-                        width: 9,
-                        height: 9,
-                        decoration: const BoxDecoration(
-                          color: Colors.red,
-                          shape: BoxShape.circle,
-                        ),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _onTabTapped(item.index),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+        padding: EdgeInsets.symmetric(horizontal: isSelected ? 16 : 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: isSelected ? Colors.white.withValues(alpha: 0.15) : Colors.transparent,
+          borderRadius: BorderRadius.circular(30),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Icon(
+                  item.icon,
+                  size: 24,
+                  color: isSelected ? Colors.white : Colors.white54,
+                ),
+                if (item.hasBadge)
+                  Positioned(
+                    right: -2,
+                    top: -2,
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(
+                        color: Colors.redAccent,
+                        shape: BoxShape.circle,
                       ),
                     ),
-                ],
-              ),
-              if (isSelected) ...[
-                const SizedBox(height: 4),
-                Text(
-                  item.label,
-                  style: GoogleFonts.poppins(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
                   ),
-                ),
               ],
+            ),
+            if (isSelected) ...[
+              const SizedBox(width: 8),
+              Text(
+                item.label,
+                style: GoogleFonts.poppins(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                ),
+              ),
             ],
-          ),
+          ],
         ),
       ),
     );

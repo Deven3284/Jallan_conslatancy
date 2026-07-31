@@ -284,4 +284,22 @@ export class CustomersService {
       password: plainPassword,
     };
   }
+
+  async deleteCustomer(id: string) {
+    const customer = await this.prisma.customer.findUnique({
+      where: { id },
+    });
+
+    if (!customer) {
+      throw new NotFoundException('Customer not found');
+    }
+
+    // Since Customer relies on User, deleting the User will cascade and delete the Customer,
+    // or we can safely just delete the User account.
+    await this.prisma.user.delete({
+      where: { id: customer.userId },
+    });
+
+    return { success: true };
+  }
 }

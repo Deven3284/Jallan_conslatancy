@@ -42,6 +42,40 @@ class CustomerDetailsTabState extends State<CustomerDetailsTab> {
     });
   }
 
+  Future<void> _handleDeleteCustomer(Customer c) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Delete Customer?'),
+        content: Text(
+            'Do you want to delete "${c.fullName}"? This will permanently erase their data and cannot be undone.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.error),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    
+    final token = context.read<AuthService>().accessToken!;
+    try {
+      await _customersService.deleteCustomer(token: token, id: c.id);
+      _loadCustomers(search: _searchController.text.trim());
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Failed to delete: $e')));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -121,7 +155,7 @@ class CustomerDetailsTabState extends State<CustomerDetailsTab> {
                 }
                 final customers = snapshot.data ?? [];
                 if (customers.isEmpty) {
-                  return _EmptyState(
+                  return const _EmptyState(
                     icon: Icons.group_outlined,
                     title: 'No customers found',
                     subtitle: 'Try adjusting your search',
@@ -136,6 +170,7 @@ class CustomerDetailsTabState extends State<CustomerDetailsTab> {
                     final c = customers[index];
                     return _CustomerCard(
                       customer: c,
+                      onDelete: () => _handleDeleteCustomer(c),
                       onTap: () async {
                         await Navigator.push(
                           context,
@@ -160,8 +195,9 @@ class CustomerDetailsTabState extends State<CustomerDetailsTab> {
 class _CustomerCard extends StatelessWidget {
   final Customer customer;
   final VoidCallback onTap;
+  final VoidCallback onDelete;
 
-  const _CustomerCard({required this.customer, required this.onTap});
+  const _CustomerCard({required this.customer, required this.onTap, required this.onDelete});
 
   @override
   Widget build(BuildContext context) {
@@ -254,8 +290,11 @@ class _CustomerCard extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 4),
-          const Icon(Icons.chevron_right_rounded,
-              color: AppColors.textMuted, size: 20),
+          IconButton(
+            icon: const Icon(Icons.delete_rounded,
+                color: AppColors.error, size: 20),
+            onPressed: onDelete,
+          ),
         ],
       ),
     );

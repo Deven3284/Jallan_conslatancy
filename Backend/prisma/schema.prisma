@@ -81,6 +81,7 @@ model Customer {
 
   pendingDocuments PendingDocument[]
   statusHistory    StatusHistory[]
+  reviews          Review[]
 
   @@map("customers")
 }
@@ -122,4 +123,15 @@ model AuditLog {
   createdAt  DateTime @default(now())
 
   @@map("audit_log")
+}
+
+model Review {
+  id         String   @id @default(uuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  rating     Int      // 1 to 5
+  comment    String?
+  createdAt  DateTime @default(now())
+
+  @@map("reviews")
 }

@@ -148,46 +148,6 @@ class CustomerProfileTab extends StatelessWidget {
                 title: 'Deadline',
                 value: _fmtDate(profile.customerDeadline),
               ),
-              const Divider(height: 1, color: AppColors.border),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                          color: Colors.red.withValues(alpha: 0.10),
-                          shape: BoxShape.circle),
-                      child: const Icon(Icons.description_rounded,
-                          color: Colors.red, size: 18),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                        child: Text('Pending Documents',
-                            style: GoogleFonts.poppins(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.textSecondary))),
-                    pendingDocs.isNotEmpty
-                        ? Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                                color: Colors.red.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(20)),
-                            child: Text('${pendingDocs.length} Pending',
-                                style: GoogleFonts.poppins(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.red)),
-                          )
-                        : Text('None',
-                            style: GoogleFonts.poppins(
-                                fontSize: 13,
-                                color: AppColors.textSecondary)),
-                  ],
-                ),
-              ),
             ],
           ),
         ),

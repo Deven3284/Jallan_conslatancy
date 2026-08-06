@@ -107,44 +107,65 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
       if (status.contains('sanction')) sanctioned++;
     }
 
-    return Row(
+    return Column(
       children: [
-        Expanded(child: _buildMetricCard('Total\nCustomers', customers.length, Colors.black87)),
-        const SizedBox(width: 8),
-        Expanded(child: _buildMetricCard('Under\nProcessing', loanProcessing, Colors.green)),
-        const SizedBox(width: 8),
-        Expanded(child: _buildMetricCard('Documents\nPending', docsPending, Colors.red)),
-        const SizedBox(width: 8),
-        Expanded(child: _buildMetricCard('Sanction\nApproved', sanctioned, Colors.green)),
+        Row(
+          children: [
+            Expanded(child: _buildMetricCard('Total Customers', customers.length, Colors.black87, Icons.people_outline_rounded)),
+            const SizedBox(width: 12),
+            Expanded(child: _buildMetricCard('Under Processing', loanProcessing, Colors.blue, Icons.hourglass_empty_rounded)),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(child: _buildMetricCard('Documents Pending', docsPending, Colors.orange, Icons.folder_open_rounded)),
+            const SizedBox(width: 12),
+            Expanded(child: _buildMetricCard('Sanction Approved', sanctioned, Colors.green, Icons.check_circle_outline_rounded)),
+          ],
+        ),
       ],
     );
   }
 
-  Widget _buildMetricCard(String title, int count, Color valueColor) {
+  Widget _buildMetricCard(String title, int count, Color valueColor, IconData icon) {
     return PremiumCard(
-      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 2),
+      padding: const EdgeInsets.all(16),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: valueColor.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, color: valueColor, size: 20),
+              ),
+              Text(
+                count.toString(),
+                style: GoogleFonts.poppins(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                  color: valueColor,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
           Text(
             title,
-            textAlign: TextAlign.center,
             style: GoogleFonts.poppins(
-                fontSize: 10,
-                fontWeight: FontWeight.w500,
-                height: 1.2,
-                color: AppColors.textSecondary),
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+                height: 1.2),
             maxLines: 2,
             overflow: TextOverflow.visible,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            count.toString(),
-            style: GoogleFonts.poppins(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-              color: valueColor,
-            ),
           ),
         ],
       ),

@@ -8,6 +8,7 @@ import 'customer_details_tab.dart';
 import 'customer_credentials_tab.dart';
 import 'create_customer_screen.dart';
 import 'admin_overview_tab.dart';
+import 'admin_reviews_tab.dart';
 import '../../utils/page_transitions.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
@@ -26,7 +27,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 4, vsync: this);
     _tabController.addListener(() => setState(() {}));
   }
 
@@ -156,6 +157,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                   icon: Icon(Icons.vpn_key_outlined, size: 18),
                   text: 'Credentials',
                 ),
+                Tab(
+                  icon: Icon(Icons.star_rate_rounded, size: 18),
+                  text: 'Reviews',
+                ),
               ],
             ),
           ),
@@ -169,6 +174,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
           ),
           CustomerDetailsTab(key: _detailsTabKey),
           const CustomerCredentialsTab(),
+          const AdminReviewsTab(),
         ],
       ),
       floatingActionButton: Container(
@@ -176,7 +182,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
           boxShadow: AppShadows.fab,
           borderRadius: BorderRadius.circular(16),
         ),
-        child: FloatingActionButton.extended(
+        child: FloatingActionButton(
           onPressed: () async {
             final created = await Navigator.push(
               context,
@@ -186,17 +192,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
               _detailsTabKey.currentState?.reload();
             }
           },
-          icon: const Icon(Icons.add_rounded, size: 20),
-          label: Text(
-            'Add Customer',
-            style: GoogleFonts.poppins(
-                fontSize: 14, fontWeight: FontWeight.w600),
-          ),
           backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
           elevation: 0,
           shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16)),
+          child: const Icon(Icons.add_rounded, size: 28),
         ),
       ),
     );

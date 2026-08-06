@@ -4,12 +4,14 @@ import 'package:intl/intl.dart';
 import '../../models/my_profile.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/premium_card.dart';
+import 'write_review_screen.dart';
 
 class CustomerDashboardTab extends StatelessWidget {
   final MyProfile profile;
   final VoidCallback onRefresh;
   final VoidCallback onGoToRemarks;
   final VoidCallback onGoToProfile;
+  final VoidCallback onGoToDocuments;
 
   const CustomerDashboardTab({
     super.key,
@@ -17,6 +19,7 @@ class CustomerDashboardTab extends StatelessWidget {
     required this.onRefresh,
     required this.onGoToRemarks,
     required this.onGoToProfile,
+    required this.onGoToDocuments,
   });
 
   String _getGreeting() {
@@ -226,7 +229,7 @@ class CustomerDashboardTab extends StatelessWidget {
                       : Text('None',
                           style: GoogleFonts.poppins(
                               fontSize: 13, color: AppColors.textSecondary)),
-                  onTap: onGoToProfile,
+                  onTap: onGoToDocuments,
                 ),
                 const Divider(height: 1, color: AppColors.border),
                 // ── Only Customer Deadline (set by admin) ──
@@ -244,6 +247,37 @@ class CustomerDashboardTab extends StatelessWidget {
                   onTap: onGoToRemarks,
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          // ── Rate Our Service Button ──────────────────────
+          SizedBox(
+            width: double.infinity,
+            height: 54,
+            child: ElevatedButton.icon(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const WriteReviewScreen()),
+                );
+              },
+              icon: const Icon(Icons.star_rate_rounded, color: Colors.amber),
+              label: Text(
+                'Rate Our Service',
+                style: GoogleFonts.poppins(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                elevation: 0,
+              ),
             ),
           ),
         ],

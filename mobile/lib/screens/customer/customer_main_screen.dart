@@ -50,6 +50,7 @@ class _CustomerMainScreenState extends State<CustomerMainScreen> {
   void _onTabTapped(int index) => setState(() => _currentIndex = index);
   void _navigateToRemarks() => setState(() => _currentIndex = 1);
   void _navigateToProfile() => setState(() => _currentIndex = 3);
+  void _navigateToDocuments() => setState(() => _currentIndex = 2);
 
   Future<void> _handleLogout() async {
     final confirmed = await showDialog<bool>(
@@ -123,6 +124,7 @@ class _CustomerMainScreenState extends State<CustomerMainScreen> {
         onRefresh: _loadProfile,
         onGoToRemarks: _navigateToRemarks,
         onGoToProfile: _navigateToProfile,
+        onGoToDocuments: _navigateToDocuments,
       ),
       CustomerRemarksTab(profile: _profile!, onRefresh: _loadProfile),
       CustomerDocumentsTab(profile: _profile!),

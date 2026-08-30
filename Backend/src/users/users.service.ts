@@ -1,18 +1,17 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import { User } from '../schemas/user.schema';
 
 @Injectable()
 export class UsersService {
-  constructor(private prisma: PrismaService) {}
+  constructor(@InjectModel(User.name) private userModel: Model<User>) {}
 
   async findByUsername(username: string) {
-    return this.prisma.user.findUnique({ where: { username } });
+    return this.userModel.findOne({ username }).exec();
   }
 
   async updateLastLogin(userId: string) {
-    return this.prisma.user.update({
-      where: { id: userId },
-      data: { lastLoginAt: new Date() },
-    });
+    return this.userModel.findByIdAndUpdate(userId, { lastLoginAt: new Date() }).exec();
   }
 }

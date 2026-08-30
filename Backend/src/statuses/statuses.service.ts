@@ -1,14 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import { ApplicationStatus } from '../schemas/application-status.schema';
 
 @Injectable()
 export class StatusesService {
-  constructor(private prisma: PrismaService) {}
+  constructor(@InjectModel(ApplicationStatus.name) private statusModel: Model<ApplicationStatus>) {}
 
   async findAll() {
-    return this.prisma.applicationStatus.findMany({
-      where: { isActive: true },
-      orderBy: { sortOrder: 'asc' },
-    });
+    return this.statusModel.find({ isActive: true }).sort({ sortOrder: 1 }).exec();
   }
 }

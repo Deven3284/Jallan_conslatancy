@@ -1,6 +1,12 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
-import { PrismaService } from '../prisma/prisma.service';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import { Customer } from '../schemas/customer.schema';
+import { User, Role } from '../schemas/user.schema';
+import { PendingDocument } from '../schemas/pending-document.schema';
+import { StatusHistory } from '../schemas/status-history.schema';
+import { ApplicationStatus } from '../schemas/application-status.schema';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { generateUsername, generatePassword } from '../common/utils/credentials.util';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
@@ -11,12 +17,18 @@ import { encryptPassword, decryptPassword } from '../common/utils/credentials-en
 
 @Injectable()
 export class CustomersService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    @InjectModel(Customer.name) private customerModel: Model<Customer>,
+    @InjectModel(User.name) private userModel: Model<User>,
+    @InjectModel(PendingDocument.name) private docModel: Model<PendingDocument>,
+    @InjectModel(StatusHistory.name) private historyModel: Model<StatusHistory>,
+    @InjectModel(ApplicationStatus.name) private statusModel: Model<ApplicationStatus>
+  ) {}
 
   async createCustomer(dto: CreateCustomerDto) {
     let username = generateUsername(dto.fullName, dto.dateOfBirth);
     let attempts = 0;
-    while (await this.prisma.user.findUnique({ where: { username } })) {
+    while (await this.userModel.findOne({ username }).exec()) {
       username = generateUsername(dto.fullName, dto.dateOfBirth);
       attempts++;
       if (attempts > 5) throw new Error('Could not generate a unique username, try again');
@@ -26,33 +38,25 @@ export class CustomersService {
     const passwordHash = await bcrypt.hash(plainPassword, 10);
     const passwordEncrypted = encryptPassword(plainPassword);
 
-    const result = await this.prisma.$transaction(async (tx) => {
-      const user = await tx.user.create({
-        data: { username, passwordHash, passwordEncrypted, role: 'customer' },
-      });
+    const user = await this.userModel.create({ username, passwordHash, passwordEncrypted, role: Role.customer });
 
-      const customer = await tx.customer.create({
-        data: {
-          userId: user.id,
-          fullName: dto.fullName,
-          phoneNumber: dto.phoneNumber,
-          dateOfBirth: dto.dateOfBirth ? new Date(dto.dateOfBirth) : undefined,
-          firmName: dto.firmName,
-          loanAmount: dto.loanAmount,
-          bankName: dto.bankName,
-          caseHandlingExecutive: dto.caseHandlingExecutive,
-          hod: dto.hod,
-          customerDeadline: dto.customerDeadline ? new Date(dto.customerDeadline) : undefined,
-          internalDeadline: dto.internalDeadline ? new Date(dto.internalDeadline) : undefined,
-          currentStatusId: 1,
-        },
-      });
-
-      return customer;
+    const customer = await this.customerModel.create({
+      userId: user._id,
+      fullName: dto.fullName,
+      phoneNumber: dto.phoneNumber,
+      dateOfBirth: dto.dateOfBirth ? new Date(dto.dateOfBirth) : undefined,
+      firmName: dto.firmName,
+      loanAmount: dto.loanAmount,
+      bankName: dto.bankName,
+      caseHandlingExecutive: dto.caseHandlingExecutive,
+      hod: dto.hod,
+      customerDeadline: dto.customerDeadline ? new Date(dto.customerDeadline) : undefined,
+      internalDeadline: dto.internalDeadline ? new Date(dto.internalDeadline) : undefined,
+      currentStatusId: 1,
     });
 
     return {
-      customer: result,
+      customer,
       credentials: { username, password: plainPassword },
     };
   }
@@ -64,242 +68,165 @@ export class CustomersService {
 
     const where: any = {};
     if (params.search) {
-      where.OR = [
-        { fullName: { contains: params.search, mode: 'insensitive' } },
-        { firmName: { contains: params.search, mode: 'insensitive' } },
+      where.$or = [
+        { fullName: { $regex: params.search, $options: 'i' } },
+        { firmName: { $regex: params.search, $options: 'i' } },
       ];
     }
     if (params.statusId) {
       where.currentStatusId = params.statusId;
     }
 
-    const [customers, total] = await this.prisma.$transaction([
-      this.prisma.customer.findMany({
-        where,
-        skip,
-        take: limit,
-        orderBy: { createdAt: 'desc' },
-        include: {
-          currentStatus: true,
-        },
-      }),
-      this.prisma.customer.count({ where }),
+    const [customers, total] = await Promise.all([
+      this.customerModel.find(where)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .populate('currentStatusId')
+        .exec(),
+      this.customerModel.countDocuments(where).exec(),
     ]);
 
+    const mappedCustomers = customers.map(c => {
+      const doc = c.toObject() as any;
+      doc.currentStatus = doc.currentStatusId;
+      delete doc.currentStatusId;
+      return doc;
+    });
+
     return {
-      data: customers,
+      data: mappedCustomers,
       meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
     };
   }
 
   async findOne(id: string) {
-    const customer = await this.prisma.customer.findUnique({
-      where: { id },
-      include: {
-        currentStatus: true,
-        pendingDocuments: true,
-        user: { select: { username: true, isActive: true, lastLoginAt: true } },
-      },
-    });
+    const customer = await this.customerModel.findById(id)
+      .populate('currentStatusId')
+      .populate('userId', 'username isActive lastLoginAt')
+      .exec();
 
-    if (!customer) {
-      throw new NotFoundException('Customer not found');
-    }
+    if (!customer) throw new NotFoundException('Customer not found');
 
-    return customer;
+    const pendingDocuments = await this.docModel.find({ customerId: customer._id }).exec();
+
+    const doc = customer.toObject() as any;
+    doc.currentStatus = doc.currentStatusId;
+    delete doc.currentStatusId;
+    doc.user = doc.userId;
+    delete doc.userId;
+    (doc as any).pendingDocuments = pendingDocuments;
+
+    return doc;
   }
 
   async updateProfile(id: string, dto: UpdateCustomerDto) {
-    const existing = await this.prisma.customer.findUnique({ where: { id } });
-    if (!existing) {
-      throw new NotFoundException('Customer not found');
-    }
+    const existing = await this.customerModel.findById(id).exec();
+    if (!existing) throw new NotFoundException('Customer not found');
 
-    return this.prisma.customer.update({
-      where: { id },
-      data: {
-        fullName: dto.fullName,
-        phoneNumber: dto.phoneNumber,
-        dateOfBirth: dto.dateOfBirth ? new Date(dto.dateOfBirth) : undefined,
-        firmName: dto.firmName,
-        loanAmount: dto.loanAmount,
-        bankName: dto.bankName,
-        caseHandlingExecutive: dto.caseHandlingExecutive,
-        hod: dto.hod,
-        customerDeadline: dto.customerDeadline ? new Date(dto.customerDeadline) : undefined,
-        internalDeadline: dto.internalDeadline ? new Date(dto.internalDeadline) : undefined,
-      },
-      include: {
-        currentStatus: true,
-      },
-    });
+    existing.fullName = dto.fullName ?? existing.fullName;
+    existing.phoneNumber = dto.phoneNumber ?? existing.phoneNumber;
+    existing.dateOfBirth = dto.dateOfBirth ? new Date(dto.dateOfBirth) : existing.dateOfBirth;
+    existing.firmName = dto.firmName !== undefined ? dto.firmName : existing.firmName;
+    existing.loanAmount = dto.loanAmount !== undefined ? dto.loanAmount : existing.loanAmount;
+    existing.bankName = dto.bankName !== undefined ? dto.bankName : existing.bankName;
+    existing.caseHandlingExecutive = dto.caseHandlingExecutive !== undefined ? dto.caseHandlingExecutive : existing.caseHandlingExecutive;
+    existing.hod = dto.hod !== undefined ? dto.hod : existing.hod;
+    existing.customerDeadline = dto.customerDeadline ? new Date(dto.customerDeadline) : existing.customerDeadline;
+    existing.internalDeadline = dto.internalDeadline ? new Date(dto.internalDeadline) : existing.internalDeadline;
+
+    return existing.save();
   }
 
-  async updateStatus(id: string, dto: UpdateStatusDto, changedByUserId: string) {
-    const existing = await this.prisma.customer.findUnique({ where: { id } });
-    if (!existing) {
-      throw new NotFoundException('Customer not found');
-    }
+  async updateStatus(id: string, dto: UpdateStatusDto, actorId: string) {
+    const customer = await this.customerModel.findById(id).exec();
+    if (!customer) throw new NotFoundException('Customer not found');
 
-    const status = await this.prisma.applicationStatus.findUnique({ where: { id: dto.statusId } });
-    if (!status) {
-      throw new NotFoundException('Status not found');
-    }
+    customer.currentStatusId = dto.statusId;
+    await customer.save();
 
-    const [updatedCustomer] = await this.prisma.$transaction([
-      this.prisma.customer.update({
-        where: { id },
-        data: { currentStatusId: dto.statusId },
-        include: { currentStatus: true },
-      }),
-      this.prisma.statusHistory.create({
-        data: {
-          customerId: id,
-          statusId: dto.statusId,
-          changedById: changedByUserId,
-          note: dto.note,
-        },
-      }),
-    ]);
-
-    return updatedCustomer;
+    return this.historyModel.create({
+      customerId: customer._id,
+      statusId: dto.statusId,
+      changedById: actorId,
+      note: dto.note,
+    });
   }
 
   async updateAdminRemarks(id: string, dto: UpdateRemarksDto) {
-    const existing = await this.prisma.customer.findUnique({ where: { id } });
-    if (!existing) {
-      throw new NotFoundException('Customer not found');
-    }
+    const customer = await this.customerModel.findById(id).exec();
+    if (!customer) throw new NotFoundException('Customer not found');
 
-    return this.prisma.customer.update({
-      where: { id },
-      data: { adminRemarks: dto.remarks },
-    });
+    customer.adminRemarks = dto.remarks !== undefined ? dto.remarks : customer.adminRemarks;
+    return customer.save();
   }
 
   async addPendingDocument(customerId: string, dto: AddDocumentDto) {
-    const existing = await this.prisma.customer.findUnique({ where: { id: customerId } });
-    if (!existing) {
-      throw new NotFoundException('Customer not found');
-    }
-
-    return this.prisma.pendingDocument.create({
-      data: {
-        customerId,
-        documentName: dto.documentName,
-      },
+    return this.docModel.create({
+      customerId,
+      documentName: dto.documentName,
     });
   }
 
-  async markDocumentReceived(customerId: string, docId: string) {
-    const doc = await this.prisma.pendingDocument.findUnique({ where: { id: docId } });
-    if (!doc || doc.customerId !== customerId) {
-      throw new NotFoundException('Document not found for this customer');
-    }
-
-    return this.prisma.pendingDocument.update({
-      where: { id: docId },
-      data: { status: 'received', receivedAt: new Date() },
-    });
+  async markDocumentReceived(id: string, docId: string) {
+    const doc = await this.docModel.findById(docId).exec();
+    if (!doc) throw new NotFoundException('Document not found');
+    doc.status = 'received';
+    doc.receivedAt = new Date();
+    return doc.save();
   }
 
-  async markDocumentUnreceived(customerId: string, docId: string) {
-    const doc = await this.prisma.pendingDocument.findUnique({ where: { id: docId } });
-    if (!doc || doc.customerId !== customerId) {
-      throw new NotFoundException('Document not found for this customer');
-    }
-
-    return this.prisma.pendingDocument.update({
-      where: { id: docId },
-      data: { status: 'pending', receivedAt: null },
-    });
+  async markDocumentUnreceived(id: string, docId: string) {
+    const doc = await this.docModel.findById(docId).exec();
+    if (!doc) throw new NotFoundException('Document not found');
+    doc.status = 'pending';
+    doc.receivedAt = null as any;
+    return doc.save();
   }
 
-  async deleteDocument(customerId: string, docId: string) {
-    const doc = await this.prisma.pendingDocument.findUnique({ where: { id: docId } });
-    if (!doc || doc.customerId !== customerId) {
-      throw new NotFoundException('Document not found for this customer');
-    }
-
-    await this.prisma.pendingDocument.delete({ where: { id: docId } });
-    return { success: true };
+  async deleteDocument(id: string, docId: string) {
+    return this.docModel.findByIdAndDelete(docId).exec();
   }
 
-  async getCredentials(id: string) {
-    const customer = await this.prisma.customer.findUnique({
-      where: { id },
-      include: { user: true },
-    });
-
-    if (!customer) {
-      throw new NotFoundException('Customer not found');
-    }
-
-    return {
-      fullName: customer.fullName,
-      username: customer.user.username,
-      password: customer.user.passwordEncrypted ? decryptPassword(customer.user.passwordEncrypted) : null,
-      isActive: customer.user.isActive,
-    };
+  async getCredentials(customerId: string) {
+    const customer = await this.customerModel.findById(customerId).populate('userId').exec();
+    if (!customer || !customer.userId) throw new NotFoundException('Customer or User not found');
+    
+    const user = customer.userId as any;
+    const plainPassword = user.passwordEncrypted ? decryptPassword(user.passwordEncrypted) : null;
+    return { username: user.username, password: plainPassword };
   }
 
   async getAllCredentials() {
-    const customers = await this.prisma.customer.findMany({
-      include: { user: true },
-      orderBy: { fullName: 'asc' },
+    const customers = await this.customerModel.find().populate('userId').exec();
+    return customers.map(c => {
+      const user = c.userId as any;
+      return {
+        id: c._id,
+        fullName: c.fullName,
+        username: user?.username,
+        password: user?.passwordEncrypted ? decryptPassword(user.passwordEncrypted) : null,
+      };
     });
-
-    return customers.map((customer) => ({
-      id: customer.id,
-      fullName: customer.fullName,
-      firmName: customer.firmName,
-      username: customer.user.username,
-      password: customer.user.passwordEncrypted ? decryptPassword(customer.user.passwordEncrypted) : null,
-      isActive: customer.user.isActive,
-    }));
   }
 
-  async resetPassword(id: string, customPassword?: string) {
-    const customer = await this.prisma.customer.findUnique({
-      where: { id },
-      include: { user: true },
-    });
+  async resetPassword(customerId: string, newPasswordRaw?: string) {
+    const customer = await this.customerModel.findById(customerId).exec();
+    if (!customer) throw new NotFoundException('Customer not found');
+    
+    const plain = newPasswordRaw || generatePassword(customer.phoneNumber);
+    const passwordHash = await bcrypt.hash(plain, 10);
+    const passwordEncrypted = encryptPassword(plain);
 
-    if (!customer) {
-      throw new NotFoundException('Customer not found');
-    }
-
-    const plainPassword = customPassword || generatePassword(customer.phoneNumber);
-    const passwordHash = await bcrypt.hash(plainPassword, 10);
-    const passwordEncrypted = encryptPassword(plainPassword);
-
-    await this.prisma.user.update({
-      where: { id: customer.userId },
-      data: { passwordHash, passwordEncrypted },
-    });
-
-    return {
-      fullName: customer.fullName,
-      username: customer.user.username,
-      password: plainPassword,
-    };
+    await this.userModel.findByIdAndUpdate(customer.userId, { passwordHash, passwordEncrypted }).exec();
+    return { success: true, newPassword: plain };
   }
 
   async deleteCustomer(id: string) {
-    const customer = await this.prisma.customer.findUnique({
-      where: { id },
-    });
-
-    if (!customer) {
-      throw new NotFoundException('Customer not found');
+    const customer = await this.customerModel.findByIdAndDelete(id).exec();
+    if (customer) {
+      await this.userModel.findByIdAndDelete(customer.userId).exec();
     }
-
-    // Since Customer relies on User, deleting the User will cascade and delete the Customer,
-    // or we can safely just delete the User account.
-    await this.prisma.user.delete({
-      where: { id: customer.userId },
-    });
-
     return { success: true };
   }
 }
